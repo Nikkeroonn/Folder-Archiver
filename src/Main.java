@@ -306,18 +306,18 @@ public class Main {
                         && current.lastModifiedTime().equals(previous.lastModifiedTime())) stableChecks++;
                 else stableChecks = 0;
                 previous = current;
-                if (stableChecks < 2) Thread.sleep(100);
+                if (stableChecks < 2) Thread.sleep(10);
             }
             if (!running.get() || !Files.isRegularFile(source)) return;
 
             Path target = source.resolveSibling(source.getFileName().toString() + ".zip");
             Path temporary = target.resolveSibling(target.getFileName().toString() + ".tmp");
             boolean cancelled = false;
-            try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(temporary)))) {
-                zip.setLevel(Deflater.BEST_SPEED);
+            try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(temporary), 262144))) {
+                zip.setLevel(Deflater.NO_COMPRESSION);
                 zip.putNextEntry(new ZipEntry(source.getFileName().toString()));
-                try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(source))) {
-                    byte[] buffer = new byte[262144];
+                try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(source), 1048576)) {
+                    byte[] buffer = new byte[1048576];
                     int count;
                     while ((count = input.read(buffer)) != -1) {
                         if (!running.get() || Thread.currentThread().isInterrupted()) {
