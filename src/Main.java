@@ -1,6 +1,9 @@
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -22,6 +25,9 @@ public class Main {
     private final JButton stopButton = new JButton("Stop");
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile WatchService activeWatchService;
+    private TrayIcon trayIcon;
+    private MenuItem trayStartItem;
+    private MenuItem trayStopItem;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new Main().show());
@@ -31,8 +37,8 @@ public class Main {
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) {
-                stopWatching();
-                frame.dispose();
+                frame.setVisible(false);
+                if (trayIcon != null) trayIcon.displayMessage("Folder Archiver", "Still running in the system tray.", TrayIcon.MessageType.INFO);
             }
         });
         frame.setMinimumSize(new Dimension(620, 390));
@@ -69,8 +75,85 @@ public class Main {
         root.add(bottom, BorderLayout.SOUTH);
 
         frame.setContentPane(root);
+        installTrayIcon();
         frame.setVisible(true);
         log("Ready. Choose a folder to monitor.");
+    }
+
+    private void installTrayIcon() {
+        if (!SystemTray.isSupported()) {
+            log("System tray is unavailable. Closing the window will exit the app.");
+            frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+            return;
+        }
+
+        PopupMenu menu = new PopupMenu();
+        MenuItem openItem = new MenuItem("Open Folder Archiver");
+        openItem.addActionListener(e -> showWindow());
+        trayStartItem = new MenuItem("Start watching");
+        trayStartItem.addActionListener(e -> {
+            showWindow();
+            startWatching();
+        });
+        trayStopItem = new MenuItem("Stop watching");
+        trayStopItem.setEnabled(false);
+        trayStopItem.addActionListener(e -> stopWatching());
+        MenuItem exitItem = new MenuItem("Exit");
+        exitItem.addActionListener(e -> {
+            stopWatching();
+            if (trayIcon != null) SystemTray.getSystemTray().remove(trayIcon);
+            frame.dispose();
+        });
+        menu.add(openItem);
+        menu.addSeparator();
+        menu.add(trayStartItem);
+        menu.add(trayStopItem);
+        menu.addSeparator();
+        menu.add(exitItem);
+
+        trayIcon = new TrayIcon(createTrayImage(), "Folder Archiver", menu);
+        trayIcon.setImageAutoSize(true);
+        trayIcon.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() >= 2 && e.getButton() == MouseEvent.BUTTON1) showWindow();
+            }
+        });
+        try {
+            SystemTray.getSystemTray().add(trayIcon);
+        } catch (AWTException e) {
+            trayIcon = null;
+            log("Could not add the system tray icon: " + e.getMessage());
+            frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        }
+    }
+
+    private static Image createTrayImage() {
+        BufferedImage image = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(40, 105, 190));
+        g.fillRoundRect(2, 2, 28, 28, 7, 7);
+        g.setColor(Color.WHITE);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        FontMetrics metrics = g.getFontMetrics();
+        String text = "FA";
+        g.drawString(text, (32 - metrics.stringWidth(text)) / 2, 21);
+        g.dispose();
+        return image;
+    }
+
+    private void showWindow() {
+        SwingUtilities.invokeLater(() -> {
+            frame.setVisible(true);
+            frame.setExtendedState(Frame.NORMAL);
+            frame.toFront();
+            frame.requestFocus();
+        });
+    }
+
+    private void updateTrayItems(boolean watching) {
+        if (trayStartItem != null) trayStartItem.setEnabled(!watching);
+        if (trayStopItem != null) trayStopItem.setEnabled(watching);
     }
 
     private void chooseFolder() {
@@ -103,6 +186,7 @@ public class Main {
 
         startButton.setEnabled(false);
         stopButton.setEnabled(true);
+        updateTrayItems(true);
         folderField.setEnabled(false);
         status.setText("Watching: " + folder);
         Thread thread = new Thread(() -> watch(folder), "folder-watcher");
@@ -118,6 +202,7 @@ public class Main {
         }
         startButton.setEnabled(true);
         stopButton.setEnabled(false);
+        updateTrayItems(false);
         folderField.setEnabled(true);
         status.setText("Stopped.");
         log("Stopped watching.");
@@ -148,6 +233,7 @@ public class Main {
             SwingUtilities.invokeLater(() -> {
                 startButton.setEnabled(true);
                 stopButton.setEnabled(false);
+                updateTrayItems(false);
                 folderField.setEnabled(true);
                 status.setText("Stopped.");
             });
@@ -197,6 +283,9 @@ public class Main {
             try {
                 Files.delete(source);
                 log("Archived and removed original: " + source.getFileName());
+                if (trayIcon != null) {
+                    trayIcon.displayMessage("Folder Archiver", "Archived " + source.getFileName(), TrayIcon.MessageType.INFO);
+                }
             } catch (IOException e) {
                 log("Archive created, but original could not be deleted: " + source.getFileName());
             }
