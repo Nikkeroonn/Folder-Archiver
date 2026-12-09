@@ -1,0 +1,8 @@
+/bin/
+/build/
+/dist/
+*.class
+*.jar
+*.zip
+.vscode/
+.github/modernize/
