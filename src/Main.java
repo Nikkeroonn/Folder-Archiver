@@ -13,6 +13,11 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.Set;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -24,10 +29,14 @@ public class Main {
     private final JButton startButton = new JButton("Start watching");
     private final JButton stopButton = new JButton("Stop");
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final Set<Path> queuedFiles = ConcurrentHashMap.newKeySet();
     private volatile WatchService activeWatchService;
+    private volatile ExecutorService archiveExecutor;
     private TrayIcon trayIcon;
     private MenuItem trayStartItem;
     private MenuItem trayStopItem;
+    private CheckboxMenuItem trayNotificationsItem;
+    private volatile boolean notificationsEnabled = true;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new Main().show());
@@ -38,7 +47,7 @@ public class Main {
         frame.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) {
                 frame.setVisible(false);
-                if (trayIcon != null) trayIcon.displayMessage("Folder Archiver", "Still running in the system tray.", TrayIcon.MessageType.INFO);
+                notifyUser("Folder Archiver", "Still running in the system tray.");
             }
         });
         frame.setMinimumSize(new Dimension(620, 390));
@@ -98,6 +107,8 @@ public class Main {
         trayStopItem = new MenuItem("Stop watching");
         trayStopItem.setEnabled(false);
         trayStopItem.addActionListener(e -> stopWatching());
+        trayNotificationsItem = new CheckboxMenuItem("Show notifications", notificationsEnabled);
+        trayNotificationsItem.addItemListener(e -> notificationsEnabled = trayNotificationsItem.getState());
         MenuItem exitItem = new MenuItem("Exit");
         exitItem.addActionListener(e -> {
             stopWatching();
@@ -108,6 +119,8 @@ public class Main {
         menu.addSeparator();
         menu.add(trayStartItem);
         menu.add(trayStopItem);
+        menu.addSeparator();
+        menu.add(trayNotificationsItem);
         menu.addSeparator();
         menu.add(exitItem);
 
@@ -156,6 +169,12 @@ public class Main {
         if (trayStopItem != null) trayStopItem.setEnabled(watching);
     }
 
+    private void notifyUser(String title, String message) {
+        if (notificationsEnabled && trayIcon != null) {
+            trayIcon.displayMessage(title, message, TrayIcon.MessageType.INFO);
+        }
+    }
+
     private void chooseFolder() {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Choose the folder to monitor");
@@ -200,15 +219,24 @@ public class Main {
         if (watcher != null) {
             try { watcher.close(); } catch (IOException ignored) { }
         }
-        startButton.setEnabled(true);
+        ExecutorService workers = archiveExecutor;
+        if (workers != null) workers.shutdownNow();
+        startButton.setEnabled(watcher == null);
         stopButton.setEnabled(false);
-        updateTrayItems(false);
+        if (watcher == null) updateTrayItems(false);
         folderField.setEnabled(true);
         status.setText("Stopped.");
         log("Stopped watching.");
     }
 
     private void watch(Path folder) {
+        int workerCount = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors()));
+        ExecutorService workers = Executors.newFixedThreadPool(workerCount, task -> {
+            Thread thread = new Thread(task, "file-archiver");
+            thread.setDaemon(true);
+            return thread;
+        });
+        archiveExecutor = workers;
         try (WatchService watcher = FileSystems.getDefault().newWatchService()) {
             activeWatchService = watcher;
             folder.register(watcher, StandardWatchEventKinds.ENTRY_CREATE);
@@ -219,7 +247,20 @@ public class Main {
                     if (event.kind() == StandardWatchEventKinds.OVERFLOW) continue;
                     Path path = folder.resolve((Path) event.context());
                     if (Files.isDirectory(path) || isGeneratedOrTemporary(path)) continue;
-                    archiveWhenReady(path);
+                    Path normalized = path.toAbsolutePath().normalize();
+                    if (!queuedFiles.add(normalized)) continue;
+                    try {
+                        workers.execute(() -> {
+                            try {
+                                archiveWhenReady(normalized);
+                            } finally {
+                                queuedFiles.remove(normalized);
+                            }
+                        });
+                    } catch (RuntimeException e) {
+                        queuedFiles.remove(normalized);
+                        if (running.get()) log("Could not queue " + normalized.getFileName() + ": " + e.getMessage());
+                    }
                 }
                 if (!key.reset()) break;
             }
@@ -228,6 +269,14 @@ public class Main {
         } catch (Exception e) {
             log("Watcher error: " + e.getMessage());
         } finally {
+            workers.shutdownNow();
+            try {
+                workers.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            archiveExecutor = null;
+            queuedFiles.clear();
             activeWatchService = null;
             running.set(false);
             SwingUtilities.invokeLater(() -> {
@@ -257,23 +306,35 @@ public class Main {
                         && current.lastModifiedTime().equals(previous.lastModifiedTime())) stableChecks++;
                 else stableChecks = 0;
                 previous = current;
-                if (stableChecks < 2) Thread.sleep(500);
+                if (stableChecks < 2) Thread.sleep(100);
             }
             if (!running.get() || !Files.isRegularFile(source)) return;
 
             Path target = source.resolveSibling(source.getFileName().toString() + ".zip");
             Path temporary = target.resolveSibling(target.getFileName().toString() + ".tmp");
+            boolean cancelled = false;
             try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(temporary)))) {
+                zip.setLevel(Deflater.BEST_SPEED);
                 zip.putNextEntry(new ZipEntry(source.getFileName().toString()));
                 try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(source))) {
-                    byte[] buffer = new byte[65536];
+                    byte[] buffer = new byte[262144];
                     int count;
-                    while ((count = input.read(buffer)) != -1) zip.write(buffer, 0, count);
+                    while ((count = input.read(buffer)) != -1) {
+                        if (!running.get() || Thread.currentThread().isInterrupted()) {
+                            cancelled = true;
+                            break;
+                        }
+                        zip.write(buffer, 0, count);
+                    }
                 }
-                zip.closeEntry();
+                if (!cancelled) zip.closeEntry();
             } catch (IOException e) {
                 Files.deleteIfExists(temporary);
                 throw e;
+            }
+            if (cancelled || !running.get()) {
+                Files.deleteIfExists(temporary);
+                return;
             }
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
@@ -283,9 +344,7 @@ public class Main {
             try {
                 Files.delete(source);
                 log("Archived and removed original: " + source.getFileName());
-                if (trayIcon != null) {
-                    trayIcon.displayMessage("Folder Archiver", "Archived " + source.getFileName(), TrayIcon.MessageType.INFO);
-                }
+                notifyUser("Folder Archiver", "Archived " + source.getFileName());
             } catch (IOException e) {
                 log("Archive created, but original could not be deleted: " + source.getFileName());
             }
