@@ -13,6 +13,8 @@ Click the animated preview to open the full video, including audio:
 
 [![Folder Archiver demo](assets/folder-archiver-demo.gif)](assets/folder-archiver-demo.mp4)
 
+The demo shows folder selection and background archiving. The current app also includes a ZIP compression option in the main window before monitoring starts.
+
 ## Download
 
 Download the latest **Windows x64 portable build** from [GitHub Releases](../../releases/latest):
@@ -25,8 +27,9 @@ Extract the ZIP and run **`Folder Archiver.exe`**. The Java runtime is included,
 
 1. Launch `Folder Archiver.exe`.
 2. Click **Browse…** and select the folder to monitor.
-3. Click **Start watching** and review the confirmation explaining that originals are deleted after archiving.
-4. Place a new file directly in the selected folder. The app creates a ZIP beside it, for example `report.pdf.zip`.
+3. Optionally select **Compress ZIP archives (may be smaller, slower)**. Leave it unchecked for the fastest archive creation.
+4. Click **Start watching** and review the confirmation explaining that originals are deleted after archiving and showing the selected ZIP mode.
+5. Place a new file directly in the selected folder. The app creates a ZIP beside it, for example `report.pdf.zip`.
 
 The original is deleted only after the ZIP has been created successfully. The archive contains the original file under its original name (`report.pdf`).
 
@@ -41,7 +44,7 @@ The original is deleted only after the ZIP has been created successfully. The ar
 
 - **Fast detection:** reacts to filesystem events and checks that a file has stopped changing before archiving it. The stability check is about 20 ms minimum; actual timing depends on Windows, storage speed, and whether another program is still writing the file.
 - **Parallel work:** processes up to four files at a time.
-- **Fast ZIP creation:** uses ZIP without compression. This reduces processing time, while archives remain close to the original files' size.
+- **Choose the ZIP size/speed tradeoff:** leave **Compress ZIP archives (may be smaller, slower)** unchecked for the fastest archive creation. Select it to spend more time compressing and potentially reduce the archive size. Files that are already compressed may not get smaller. The option is chosen before monitoring starts and is off by default.
 - **Top-level files only:** the app watches files placed directly in the selected folder. It does not scan existing files or nested folders.
 - **Safe completion order:** the source is removed only after the archive has been written successfully.
 
@@ -82,6 +85,8 @@ Folder Archiver is open source under the [MIT License](LICENSE).
 
 Полная демонстрация со звуком: [открыть видео](assets/folder-archiver-demo.mp4). Анимированный предпросмотр находится в английском разделе выше.
 
+В видео показаны выбор папки и фоновая архивация. В текущей версии также можно выбрать режим сжатия ZIP в главном окне перед запуском наблюдения.
+
 > [!WARNING]
 > **После создания ZIP программа удаляет исходный файл.** Используйте отдельную папку и сначала проверьте работу программы на копиях файлов.
 
@@ -97,8 +102,9 @@ Folder Archiver is open source under the [MIT License](LICENSE).
 
 1. Запустите `Folder Archiver.exe`.
 2. Нажмите **Browse…** и выберите папку для наблюдения.
-3. Нажмите **Start watching** и прочитайте подтверждение: после архивации исходный файл будет удалён.
-4. Поместите новый файл непосредственно в выбранную папку. Рядом появится ZIP, например `report.pdf.zip`.
+3. Если хотите попробовать уменьшить размер архива, включите **Compress ZIP archives (may be smaller, slower)**. Для максимальной скорости оставьте флажок снятым.
+4. Нажмите **Start watching** и прочитайте подтверждение: оно покажет режим ZIP и напомнит, что исходный файл будет удалён.
+5. Поместите новый файл непосредственно в выбранную папку. Рядом появится ZIP, например `report.pdf.zip`.
 
 Исходник удаляется только после успешного создания ZIP. Внутри архива файл сохранит исходное имя (`report.pdf`).
 
@@ -113,7 +119,7 @@ Folder Archiver is open source under the [MIT License](LICENSE).
 
 - **Быстрое обнаружение:** программа реагирует на события файловой системы и проверяет, что файл перестал изменяться. Минимальная проверка занимает около 20 мс; фактическая скорость зависит от Windows, диска и того, продолжает ли другая программа записывать файл.
 - **Параллельная работа:** одновременно обрабатывается до четырёх файлов.
-- **Быстрое создание ZIP:** архив создаётся без сжатия. Это ускоряет обработку, но размер ZIP будет близок к размеру исходных файлов.
+- **Выбор скорости и сжатия ZIP:** оставьте флажок **Compress ZIP archives (may be smaller, slower)** снятым для максимальной скорости. Включите его, чтобы тратить больше времени на сжатие и потенциально уменьшить размер архива. Уже сжатые файлы могут не стать меньше. Режим выбирается перед запуском наблюдения; по умолчанию сжатие выключено.
 - **Только выбранная папка:** обрабатываются новые файлы, добавленные непосредственно в неё. Существующие файлы и вложенные папки программа не сканирует.
 - **Порядок обработки:** исходник удаляется только после успешной записи архива.
 

@@ -28,6 +28,8 @@ public class Main {
     private final JLabel status = new JLabel("Choose a folder to get started.");
     private final JButton startButton = new JButton("Start watching");
     private final JButton stopButton = new JButton("Stop");
+    private final JCheckBox compressArchivesCheckBox = new JCheckBox(
+            "Compress ZIP archives (may be smaller, slower)", false);
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final Set<Path> queuedFiles = ConcurrentHashMap.newKeySet();
     private volatile WatchService activeWatchService;
@@ -66,6 +68,9 @@ public class Main {
         chooseRow.add(folderField, BorderLayout.CENTER);
         chooseRow.add(browseButton, BorderLayout.EAST);
         center.add(chooseRow, BorderLayout.NORTH);
+        compressArchivesCheckBox.setToolTipText(
+                "Compression may reduce ZIP size but takes longer; already-compressed files may not get smaller.");
+        center.add(compressArchivesCheckBox, BorderLayout.SOUTH);
 
         activity.setEditable(false);
         activity.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -198,7 +203,11 @@ public class Main {
             return;
         }
         int answer = JOptionPane.showConfirmDialog(frame,
-                "New files placed directly inside this folder will be archived as .zip files, then the originals will be deleted.\n\nMake sure you have a backup. Start watching?",
+                "New files placed directly inside this folder will be archived as .zip files, then the originals will be deleted.\n\n"
+                        + (compressArchivesCheckBox.isSelected()
+                        ? "ZIP compression is on: archives may be smaller and take longer to create.\n\n"
+                        : "ZIP compression is off: archives are created faster but are larger.\n\n")
+                        + "Make sure you have a backup. Start watching?",
                 "Confirm file handling", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (answer != JOptionPane.YES_OPTION) return;
         if (!running.compareAndSet(false, true)) return;
@@ -207,8 +216,10 @@ public class Main {
         stopButton.setEnabled(true);
         updateTrayItems(true);
         folderField.setEnabled(false);
+        compressArchivesCheckBox.setEnabled(false);
+        boolean compressArchives = compressArchivesCheckBox.isSelected();
         status.setText("Watching: " + folder);
-        Thread thread = new Thread(() -> watch(folder), "folder-watcher");
+        Thread thread = new Thread(() -> watch(folder, compressArchives), "folder-watcher");
         thread.setDaemon(true);
         thread.start();
     }
@@ -225,11 +236,12 @@ public class Main {
         stopButton.setEnabled(false);
         if (watcher == null) updateTrayItems(false);
         folderField.setEnabled(true);
+        compressArchivesCheckBox.setEnabled(true);
         status.setText("Stopped.");
         log("Stopped watching.");
     }
 
-    private void watch(Path folder) {
+    private void watch(Path folder, boolean compressArchives) {
         int workerCount = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors()));
         ExecutorService workers = Executors.newFixedThreadPool(workerCount, task -> {
             Thread thread = new Thread(task, "file-archiver");
@@ -240,7 +252,9 @@ public class Main {
         try (WatchService watcher = FileSystems.getDefault().newWatchService()) {
             activeWatchService = watcher;
             folder.register(watcher, StandardWatchEventKinds.ENTRY_CREATE);
-            log("Watching " + folder);
+            log("Watching " + folder + (compressArchives
+                    ? " (ZIP compression enabled)"
+                    : " (ZIP compression disabled)"));
             while (running.get()) {
                 WatchKey key = watcher.take();
                 for (WatchEvent<?> event : key.pollEvents()) {
@@ -252,7 +266,7 @@ public class Main {
                     try {
                         workers.execute(() -> {
                             try {
-                                archiveWhenReady(normalized);
+                                archiveWhenReady(normalized, compressArchives);
                             } finally {
                                 queuedFiles.remove(normalized);
                             }
@@ -284,6 +298,7 @@ public class Main {
                 stopButton.setEnabled(false);
                 updateTrayItems(false);
                 folderField.setEnabled(true);
+                compressArchivesCheckBox.setEnabled(true);
                 status.setText("Stopped.");
             });
         }
@@ -295,7 +310,7 @@ public class Main {
                 || name.endsWith(".crdownload") || name.endsWith(".download");
     }
 
-    private void archiveWhenReady(Path source) {
+    private void archiveWhenReady(Path source, boolean compressArchives) {
         try {
             BasicFileAttributes previous = null;
             int stableChecks = 0;
@@ -314,7 +329,7 @@ public class Main {
             Path temporary = target.resolveSibling(target.getFileName().toString() + ".tmp");
             boolean cancelled = false;
             try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(temporary), 262144))) {
-                zip.setLevel(Deflater.NO_COMPRESSION);
+                zip.setLevel(compressArchives ? Deflater.BEST_SPEED : Deflater.NO_COMPRESSION);
                 zip.putNextEntry(new ZipEntry(source.getFileName().toString()));
                 try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(source), 1048576)) {
                     byte[] buffer = new byte[1048576];
