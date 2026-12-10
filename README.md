@@ -7,6 +7,12 @@
 > [!WARNING]
 > **Folder Archiver deletes the original file after creating its ZIP archive.** Use a dedicated folder and test the app with copies before relying on it.
 
+## Demo
+
+Click the animated preview to open the full video, including audio:
+
+[![Folder Archiver demo](assets/folder-archiver-demo.gif)](assets/folder-archiver-demo.mp4)
+
 ## Download
 
 Download the latest **Windows x64 portable build** from [GitHub Releases](../../releases/latest):
@@ -73,6 +79,8 @@ Folder Archiver is open source under the [MIT License](LICENSE).
 **Небольшая утилита для Windows, которая автоматически создаёт ZIP-архивы новых файлов в выбранной папке.** Выберите папку, запустите наблюдение — дальше программа работает в фоне.
 
 [English version](#folder-archiver)
+
+Полная демонстрация со звуком: [открыть видео](assets/folder-archiver-demo.mp4). Анимированный предпросмотр находится в английском разделе выше.
 
 > [!WARNING]
 > **После создания ZIP программа удаляет исходный файл.** Используйте отдельную папку и сначала проверьте работу программы на копиях файлов.
