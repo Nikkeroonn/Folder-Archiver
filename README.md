@@ -65,10 +65,6 @@ Compress-Archive -Path 'dist/Folder Archiver' `
   -DestinationPath 'Folder-Archiver-windows-x64.zip' -Force
 ```
 
-## Releases
-
-Push a version tag such as `v1.0.0`. GitHub Actions builds the Windows portable ZIP and attaches it to a GitHub Release. See [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution guidance.
-
 ## License
 
 Folder Archiver is open source under the [MIT License](LICENSE).
@@ -139,10 +135,6 @@ Folder Archiver is open source under the [MIT License](LICENSE).
 Compress-Archive -Path 'dist/Folder Archiver' `
   -DestinationPath 'Folder-Archiver-windows-x64.zip' -Force
 ```
-
-## Релизы
-
-Отправьте в GitHub тег версии, например `v1.0.0`. GitHub Actions соберёт portable ZIP для Windows и приложит его к GitHub Release. Инструкции по разработке и участию в проекте находятся в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Лицензия
 
