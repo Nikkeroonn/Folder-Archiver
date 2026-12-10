@@ -1,87 +1,135 @@
 # Folder Archiver
 
-**A small Windows app that watches a folder and quickly archives new files.** It runs from a portable download, with no Java installation required.
+**A lightweight Windows utility that automatically creates ZIP archives for new files in a folder.** Choose a folder once, start watching, and Folder Archiver handles new files in the background.
 
-[Русская версия ниже](#folder-archiver-1)
+[Русская версия](#readme-ru)
 
-> **Important:** After creating a ZIP, the app deletes the original file. Test with copies first and monitor a dedicated folder.
+> [!WARNING]
+> **Folder Archiver deletes the original file after creating its ZIP archive.** Use a dedicated folder and test the app with copies before relying on it.
 
-## Download and run
+## Download
 
-1. Open [Releases](../../releases/latest) and download `Folder-Archiver-windows-x64.zip`.
-2. Extract the ZIP anywhere and run `Folder Archiver.exe`.
-3. Choose a folder with **Browse…**, then click **Start watching** and confirm.
+Download the latest **Windows x64 portable build** from [GitHub Releases](../../releases/latest):
 
-The app watches files placed directly in the selected folder; it does not scan subfolders. Closing the window hides the app in the Windows system tray, where watching continues. Double-click the tray icon to reopen the window. Right-click it to start or stop watching, toggle notifications, or exit.
+**`Folder-Archiver-windows-x64.zip`**
 
-## How it works
+Extract the ZIP and run **`Folder Archiver.exe`**. The Java runtime is included, so users do not need to install Java or set up a virtual machine. No installer is required.
 
-- Responds to filesystem events and starts processing with a short stability check (about 20 ms minimum).
-- Processes up to four files at a time.
-- Uses ZIP without compression for faster archiving; archives are close to the original file size.
-- Deletes the source only after the ZIP has been created successfully.
+## Quick start
 
-Actual response time also depends on Windows, disk speed, and whether another app is still writing the file.
+1. Launch `Folder Archiver.exe`.
+2. Click **Browse…** and select the folder to monitor.
+3. Click **Start watching** and review the confirmation explaining that originals are deleted after archiving.
+4. Place a new file directly in the selected folder. The app creates a ZIP beside it, for example `report.pdf.zip`.
+
+The original is deleted only after the ZIP has been created successfully. The archive contains the original file under its original name (`report.pdf`).
+
+## Background mode and notifications
+
+- Close the window to hide Folder Archiver in the Windows system tray. Folder monitoring continues in the background.
+- Double-click the tray icon to reopen the main window.
+- Right-click the tray icon to start or stop monitoring, enable or disable notifications, or exit the app.
+- Notifications are enabled by default. They report successful archives; activity and errors also appear in the main window.
+
+## Processing behavior
+
+- **Fast detection:** reacts to filesystem events and checks that a file has stopped changing before archiving it. The stability check is about 20 ms minimum; actual timing depends on Windows, storage speed, and whether another program is still writing the file.
+- **Parallel work:** processes up to four files at a time.
+- **Fast ZIP creation:** uses ZIP without compression. This reduces processing time, while archives remain close to the original files' size.
+- **Top-level files only:** the app watches files placed directly in the selected folder. It does not scan existing files or nested folders.
+- **Safe completion order:** the source is removed only after the archive has been written successfully.
 
 ## Build from source
 
-To build on Windows x64, install JDK 17 or newer and run:
+Building is only needed for development. End users can use the portable release above.
+
+Requirements: Windows x64 and JDK 17 or newer. From PowerShell in the repository folder, run:
 
 ```powershell
 ./build.ps1
 ```
 
-The portable app image is created in `dist/Folder Archiver/`. This build step is for contributors; end users can download the ready-to-run ZIP from Releases.
+The portable application is created in `dist/Folder Archiver/`. To create the downloadable ZIP manually:
 
-## Publish a release
+```powershell
+Compress-Archive -Path 'dist/Folder Archiver' `
+  -DestinationPath 'Folder-Archiver-windows-x64.zip' -Force
+```
 
-Push a version tag such as `v1.0.0`. The included GitHub Actions workflow builds the Windows portable ZIP and attaches it to a GitHub Release. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
+## Releases
+
+Push a version tag such as `v1.0.0`. GitHub Actions builds the Windows portable ZIP and attaches it to a GitHub Release. See [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution guidance.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Folder Archiver is open source under the [MIT License](LICENSE).
 
 ---
 
-<a id="folder-archiver-1"></a>
+<a id="readme-ru"></a>
 
-# Folder Archiver (Русский)
+# Folder Archiver — Русский
 
-**Небольшая программа для Windows, которая следит за папкой и быстро архивирует новые файлы.** Запускается из portable-архива, устанавливать Java не нужно.
+**Небольшая утилита для Windows, которая автоматически создаёт ZIP-архивы новых файлов в выбранной папке.** Выберите папку, запустите наблюдение — дальше программа работает в фоне.
 
-> **Важно:** после успешного создания ZIP программа удаляет исходный файл. Сначала проверьте её на копиях и используйте отдельную папку.
+[English version](#folder-archiver)
 
-## Скачать и запустить
+> [!WARNING]
+> **После создания ZIP программа удаляет исходный файл.** Используйте отдельную папку и сначала проверьте работу программы на копиях файлов.
 
-1. Откройте [Releases](../../releases/latest) и скачайте `Folder-Archiver-windows-x64.zip`.
-2. Распакуйте архив в любое место и запустите `Folder Archiver.exe`.
-3. Нажмите **Browse…**, выберите папку, затем **Start watching** и подтвердите запуск.
+## Скачать
 
-Программа следит за файлами, которые появляются непосредственно в выбранной папке; вложенные папки не сканируются. При закрытии окна программа скрывается в системном трее Windows и продолжает наблюдение. Дважды щёлкните значок, чтобы открыть окно. В контекстном меню значка можно запустить или остановить наблюдение, включить или выключить уведомления и выйти из программы.
+Скачайте последнюю **portable-сборку для Windows x64** со страницы [GitHub Releases](../../releases/latest):
 
-## Как работает архивация
+**`Folder-Archiver-windows-x64.zip`**
 
-- Реагирует на события файловой системы и начинает обработку после короткой проверки стабильности файла (минимально около 20 мс).
-- Обрабатывает одновременно до четырёх файлов.
-- Создаёт ZIP без сжатия ради скорости, поэтому архив почти такого же размера, как исходный файл.
-- Удаляет исходник только после успешного создания архива.
+Распакуйте архив и запустите **`Folder Archiver.exe`**. Среда Java уже включена: пользователю не нужно устанавливать Java или настраивать виртуальную машину. Установщик не требуется.
 
-Фактическая скорость также зависит от Windows, диска и того, продолжает ли другая программа записывать файл.
+## Быстрый запуск
+
+1. Запустите `Folder Archiver.exe`.
+2. Нажмите **Browse…** и выберите папку для наблюдения.
+3. Нажмите **Start watching** и прочитайте подтверждение: после архивации исходный файл будет удалён.
+4. Поместите новый файл непосредственно в выбранную папку. Рядом появится ZIP, например `report.pdf.zip`.
+
+Исходник удаляется только после успешного создания ZIP. Внутри архива файл сохранит исходное имя (`report.pdf`).
+
+## Фоновый режим и уведомления
+
+- Закройте окно, чтобы скрыть программу в системном трее Windows. Наблюдение за папкой продолжится в фоне.
+- Дважды щёлкните значок в трее, чтобы снова открыть окно.
+- В контекстном меню значка можно запустить или остановить наблюдение, включить или выключить уведомления либо полностью закрыть программу.
+- Уведомления включены по умолчанию. Они сообщают об успешной архивации; ход работы и ошибки также отображаются в главном окне.
+
+## Как обрабатываются файлы
+
+- **Быстрое обнаружение:** программа реагирует на события файловой системы и проверяет, что файл перестал изменяться. Минимальная проверка занимает около 20 мс; фактическая скорость зависит от Windows, диска и того, продолжает ли другая программа записывать файл.
+- **Параллельная работа:** одновременно обрабатывается до четырёх файлов.
+- **Быстрое создание ZIP:** архив создаётся без сжатия. Это ускоряет обработку, но размер ZIP будет близок к размеру исходных файлов.
+- **Только выбранная папка:** обрабатываются новые файлы, добавленные непосредственно в неё. Существующие файлы и вложенные папки программа не сканирует.
+- **Порядок обработки:** исходник удаляется только после успешной записи архива.
 
 ## Сборка из исходников
 
-Для сборки под Windows x64 установите JDK 17 или новее и выполните:
+Сборка нужна только для разработки; обычному пользователю достаточно скачать portable-версию выше.
+
+Требования: Windows x64 и JDK 17 или новее. Откройте PowerShell в папке проекта и выполните:
 
 ```powershell
 ./build.ps1
 ```
 
-Portable-приложение появится в `dist/Folder Archiver/`. Пользователям собирать проект не нужно: готовый ZIP будет доступен в Releases.
+Готовое portable-приложение появится в `dist/Folder Archiver/`. Чтобы вручную создать ZIP для скачивания:
 
-## Публикация релиза
+```powershell
+Compress-Archive -Path 'dist/Folder Archiver' `
+  -DestinationPath 'Folder-Archiver-windows-x64.zip' -Force
+```
 
-Отправьте в GitHub тег версии, например `v1.0.0`. Workflow GitHub Actions соберёт portable ZIP для Windows и добавит его к GitHub Release. Инструкции для участников проекта — в [CONTRIBUTING.md](CONTRIBUTING.md).
+## Релизы
+
+Отправьте в GitHub тег версии, например `v1.0.0`. GitHub Actions соберёт portable ZIP для Windows и приложит его к GitHub Release. Инструкции по разработке и участию в проекте находятся в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Лицензия
 
-MIT. См. [LICENSE](LICENSE).
+Folder Archiver — открытый проект под лицензией [MIT](LICENSE).
